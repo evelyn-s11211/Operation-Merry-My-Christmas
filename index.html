@@ -48,7 +48,7 @@ async function loadWishes(){
  a.append(btn('Remove',async()=>{if(confirm('Remove this wishlist item?')){check(await db.from('personal_wishlists').delete().eq('id',w.id));await loadWishes()}}));
  }else{
  const c=claimed.get(w.id);
- if(c){const status=el('p',c===user.id?'✓ Claimed by you':'✓ Claimed by '+(names.get(c)||'another family member'));status.className='claimstatus';a.append(status);if(c===user.id)a.append(btn('Unclaim gift',async()=>{check(await db.from('wishlist_claims').delete().eq('wishlist_id',w.id).eq('claimed_by',user.id));await loadWishes()}));}
+ if(c){const status=el('p',c===user.id?'✓ Claimed by you':'✓ Claimed by '+(names.get(c)||'another family member'));status.className='claimstatus';a.append(status);if(c===user.id)a.append(btn('Unclaim gift',async()=>{check(await db.from('wishlist_claims').delete().eq('wishlist_id',w.id).eq('claimed_by',user.id));await load()}));}
  else a.append(btn('🎁 Claim gift',async()=>{
     const {data,error}=await db.auth.getUser();
     if(error)throw error;
@@ -59,14 +59,14 @@ async function loadWishes(){
         claimed_by:data.user.id
     });
     if(r.error?.code==='23505'){
-        await loadWishes();
+        await load();
         throw Error('Someone already claimed this gift.');
     }
     if(r.error){
         alert('Claim failed: '+r.error.message+' ('+r.error.code+')');
         throw r.error;
     }
-    await loadWishes();
+    await load();
 }));
  }
  group.append(a);
