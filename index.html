@@ -33,7 +33,25 @@ async function loadWishes(){
  }else{
  const c=claimed.get(w.id);
  if(c){const status=el('p',c===user.id?'✓ Claimed by you':'✓ Claimed by '+(names.get(c)||'another family member'));status.className='claimstatus';a.append(status);if(c===user.id)a.append(btn('Unclaim gift',async()=>{check(await db.from('wishlist_claims').delete().eq('wishlist_id',w.id).eq('claimed_by',user.id));await loadWishes()}));}
- else a.append(btn('🎁 Claim gift',async()=>{const r=await db.from('wishlist_claims').insert({wishlist_id:w.id,claimed_by:user.id});if(r.error?.code==='23505'){await loadWishes();throw Error('Someone already claimed this gift. The wishlist has been refreshed.')}check(r);await loadWishes()}));
+ else a.append(btn('🎁 Claim gift',async()=>{
+    const {data,error}=await db.auth.getUser();
+    if(error)throw error;
+    if(!data.user)throw Error('Please sign in again.');
+    if(data.user.id!==user.id)throw Error('Login session mismatch. Please sign out and sign back in.');
+    const r=await db.from('wishlist_claims').insert({
+        wishlist_id:w.id,
+        claimed_by:data.user.id
+    });
+    if(r.error?.code==='23505'){
+        await loadWishes();
+        throw Error('Someone already claimed this gift.');
+    }
+    if(r.error){
+        alert('Claim failed: '+r.error.message+' ('+r.error.code+')');
+        throw r.error;
+    }
+    await loadWishes();
+}));
  }
  group.append(a);
  }
