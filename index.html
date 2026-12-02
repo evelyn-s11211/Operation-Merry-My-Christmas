@@ -33,6 +33,7 @@ async function loadWishes(){
  ]);
  const names=new Map(members.map(m=>[m.user_id,m.member_name]));
  const claimed=new Map(claims.map(c=>[c.wishlist_id,c.claimed_by]));
+ const purchasedWishIds=new Set(gifts.filter(g=>g.wishlist_id&&g.status==='purchased').map(g=>g.wishlist_id));
  root.replaceChildren();
  const groups=[...members].sort((a,b)=>a.user_id===user.id?-1:b.user_id===user.id?1:a.member_name.localeCompare(b.member_name));
  for(const id of new Set(ws.map(w=>w.owner_id)))if(!names.has(id))groups.push({user_id:id,member_name:'Family member'});
@@ -48,12 +49,15 @@ async function loadWishes(){
  a.append(btn('Remove',async()=>{if(confirm('Remove this wishlist item?')){check(await db.from('personal_wishlists').delete().eq('id',w.id));await loadWishes()}}));
  }else{
  const c=claimed.get(w.id);
- if(c){const status=el('p',c===user.id?'✓ Claimed by you':'✓ Claimed by '+(names.get(c)||'another family member'));status.className='claimstatus';a.append(status);if(c===user.id)a.append(btn('Unclaim gift',async()=>{check(await db.from('wishlist_claims').delete().eq('wishlist_id',w.id).eq('claimed_by',user.id));await load()}));}
+ if(purchasedWishIds.has(w.id)){const status=el('p','✓ Purchased');status.className='claimstatus';a.append(status);}
+ else if(c){const status=el('p',c===user.id?'✓ Claimed by you':'✓ Claimed by '+(names.get(c)||'another family member'));status.className='claimstatus';a.append(status);if(c===user.id)a.append(btn('Unclaim gift',async()=>{check(await db.from('wishlist_claims').delete().eq('wishlist_id',w.id).eq('claimed_by',user.id));await load()}));}
  else a.append(btn('🎁 Claim gift',async()=>{
     const {data,error}=await db.auth.getUser();
     if(error)throw error;
     if(!data.user)throw Error('Please sign in again.');
     if(data.user.id!==user.id)throw Error('Login session mismatch. Please sign out and sign back in.');
+    const current=check(await db.from('christmas_gifts').select('status').eq('wishlist_id',w.id).eq('gift_year',2026));
+    if(current.some(g=>g.status==='purchased')){await load();throw Error('This gift has already been purchased.');}
     const r=await db.from('wishlist_claims').insert({
         wishlist_id:w.id,
         claimed_by:data.user.id
